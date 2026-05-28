@@ -4,6 +4,11 @@
 #  your Reddit API credentials.
 # ============================================================
 
+[content_provider]
+type = "reddit"
+# For Hacker News (no credentials needed), change to:
+# type = "hackernews"
+
 [channel]
 name = "My Channel"
 type = "storytime"

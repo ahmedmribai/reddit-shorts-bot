@@ -7,7 +7,6 @@ from pathlib import Path
 import praw
 from praw.models import MoreComments
 
-from reddit.subreddit import get_subreddit_threads
 from utils import settings
 from utils.ai_methods import sort_by_similarity
 from utils.cleanup import cleanup
@@ -138,20 +137,7 @@ def run_channel(channel_id: str) -> str | None:
 
     settings.config = config
 
-    thread_config = config["reddit"]["thread"]
-    subreddit_name = thread_config["subreddit"]
-
     print_step(f"=== Running {channel_id}: {config['channel']['name']} ===")
-
-    creds = config["reddit"]["creds"]
-    reddit = praw.Reddit(
-        client_id=creds["client_id"],
-        client_secret=creds["client_secret"],
-        user_agent="Accessing Reddit threads",
-        username=creds["username"],
-        password=creds["password"],
-        check_for_async=False,
-    )
 
     videos_json_path = Path(f"channels/{channel_id}/videos.json")
     import json
@@ -160,37 +146,67 @@ def run_channel(channel_id: str) -> str | None:
     else:
         done_videos = []
 
-    submission = _get_undone_submission_auto(reddit, subreddit_name, done_videos, config)
-    if submission is None:
-        print("ERROR: Could not find a valid undone post after maximum attempts.")
-        return None
+    provider_type = config.get("content_provider", {}).get("type", "reddit")
 
-    print_step(f"Selected: {submission.title}")
-    print_step(f"URL: https://reddit.com{submission.permalink}")
-
-    reddit_object = _build_reddit_object(submission, config)
-    reddit_id = extract_id(reddit_object)
-    print_substep(f"Thread ID: {reddit_id}")
-
-    is_storymode = config.get("settings", {}).get("storymode", False)
-    use_post_images = config["channel"].get("use_post_images", False)
-
-    if is_storymode:
+    if provider_type == "hackernews":
+        from content_providers.hackernews import HNProvider
+        provider = HNProvider(config)
+        reddit_object = provider.get_content(done_videos)
+        if reddit_object is None:
+            print("ERROR: Could not find a valid post from Hacker News.")
+            return None
+        reddit_id = reddit_object["thread_id"]
+        print_step(f"Selected: {reddit_object['thread_title']}")
+        print_step(f"URL: {reddit_object['thread_url']}")
+        print_substep(f"Thread ID: {reddit_id}")
+        is_storymode = config.get("settings", {}).get("storymode", False)
         use_post_images = False
+    else:
+        from reddit.subreddit import get_subreddit_threads
+        config.setdefault("reddit", {}).setdefault("thread", {}).setdefault("subreddit", "AskReddit")
+        subreddit_name = config["reddit"]["thread"]["subreddit"]
 
-    if use_post_images and not is_storymode:
-        image_url = extract_image_url(submission)
-        if image_url:
-            img_path = f"assets/temp/{reddit_id}/post_image.png"
-            result = download_image(image_url, img_path)
-            if result:
-                reddit_object["post_image"] = str(result)
-                print_substep(f"Downloaded post image: {image_url}")
-                config["settings"]["background"]["background_video"] = "post_image"
+        creds = config["reddit"]["creds"]
+        reddit = praw.Reddit(
+            client_id=creds["client_id"],
+            client_secret=creds["client_secret"],
+            user_agent="Accessing Reddit threads",
+            username=creds["username"],
+            password=creds["password"],
+            check_for_async=False,
+        )
+
+        submission = _get_undone_submission_auto(reddit, subreddit_name, done_videos, config)
+        if submission is None:
+            print("ERROR: Could not find a valid undone post after maximum attempts.")
+            return None
+
+        print_step(f"Selected: {submission.title}")
+        print_step(f"URL: https://reddit.com{submission.permalink}")
+
+        reddit_object = _build_reddit_object(submission, config)
+        reddit_id = extract_id(reddit_object)
+        print_substep(f"Thread ID: {reddit_id}")
+
+        is_storymode = config.get("settings", {}).get("storymode", False)
+        use_post_images = config["channel"].get("use_post_images", False)
+
+        if is_storymode:
+            use_post_images = False
+
+        if use_post_images and not is_storymode:
+            image_url = extract_image_url(submission)
+            if image_url:
+                img_path = f"assets/temp/{reddit_id}/post_image.png"
+                result = download_image(image_url, img_path)
+                if result:
+                    reddit_object["post_image"] = str(result)
+                    print_substep(f"Downloaded post image: {image_url}")
+                    config["settings"]["background"]["background_video"] = "post_image"
+                else:
+                    config["settings"]["background"]["background_video"] = config.get("settings", {}).get("background", {}).get("background_video", "")
             else:
                 config["settings"]["background"]["background_video"] = config.get("settings", {}).get("background", {}).get("background_video", "")
-        else:
-            config["settings"]["background"]["background_video"] = config.get("settings", {}).get("background", {}).get("background_video", "")
 
     try:
         tts_config = config["settings"]["tts"]

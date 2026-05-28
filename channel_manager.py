@@ -122,6 +122,9 @@ def setup_channels(reddit_creds: dict = None):
                 f.write("[]")
 
         config = {
+            "content_provider": {
+                "type": "reddit",
+            },
             "channel": {
                 "name": defaults["name"],
                 "type": defaults["type"],

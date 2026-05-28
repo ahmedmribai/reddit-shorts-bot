@@ -26,12 +26,17 @@ def check_channel(channel_id: str) -> bool:
 
     ok = True
 
-    # Check Reddit credentials
-    missing = check_creds(config["reddit"]["creds"])
-    if missing:
-        print(f"  \x1b[33mWARN\x1b[0m  Missing Reddit credentials: {', '.join(missing)}")
+    provider_type = config.get("content_provider", {}).get("type", "reddit")
+    print(f"  \x1b[32mOK\x1b[0m    Provider: {provider_type}")
+
+    if provider_type == "hackernews":
+        print(f"  \x1b[32mOK\x1b[0m    No Reddit credentials needed (Hacker News API is public)")
     else:
-        print(f"  \x1b[32mOK\x1b[0m    Reddit credentials set")
+        missing = check_creds(config["reddit"]["creds"])
+        if missing:
+            print(f"  \x1b[33mWARN\x1b[0m  Missing Reddit credentials: {', '.join(missing)}")
+        else:
+            print(f"  \x1b[32mOK\x1b[0m    Reddit credentials set")
 
     # Check subreddit
     sub = config["reddit"]["thread"]["subreddit"]
