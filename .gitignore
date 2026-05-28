@@ -231,18 +231,34 @@ fabric.properties
 # Android studio 3.1+ serialized cache file
 .idea/caches/build_file_checksums.ser
 
-assets/temp
-assets/backgrounds
-/.vscode
-out
+# Project-specific
+assets/temp/
+assets/backgrounds/
+/.vscode/
+out/
 .DS_Store
 .setup-done-before
-results/*
-reddit-bot-351418-5560ebc49cac.json
-/.idea
+results/
+reddit-bot-*-*.json
+/.idea/
 *.pyc
-video_creation/data/videos.json
-video_creation/data/envvars.txt
 
+# User-specific configs
 config.toml
+channels/channel_*/
+
+# Credentials
+credentials/*.json
+credentials/token_*.pickle
+
+# Scheduler state
+scheduler_state.json
+scheduler.log
+
+# Environment
+venv/
+.env
+
+# OS files
+Thumbs.db
 *.exe

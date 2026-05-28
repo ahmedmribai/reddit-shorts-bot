@@ -59,5 +59,35 @@
         "steep.mp4",
         "joel",
         "center"
+    ],
+    "gym-workout": [
+        "https://www.youtube.com/watch?v=8P32EELhXqY",
+        "gym-workout.mp4",
+        "NoCopyrightFootage",
+        "center"
+    ],
+    "gym-weightlifting": [
+        "https://www.youtube.com/watch?v=9k2MfF5YfAA",
+        "gym-weightlifting.mp4",
+        "FreeStockFootage",
+        "center"
+    ],
+    "gym-cardio": [
+        "https://www.youtube.com/watch?v=YdQ0n18T5to",
+        "gym-cardio.mp4",
+        "RoyaltyFreeVideos",
+        "center"
+    ],
+    "cityscape": [
+        "https://www.youtube.com/watch?v=2gXI10T0XNY",
+        "cityscape.mp4",
+        "FreeCityVideos",
+        "center"
+    ],
+    "city-night": [
+        "https://www.youtube.com/watch?v=Rg7ii-w1t1k",
+        "city-night.mp4",
+        "CityDroneVideos",
+        "center"
     ]
 }

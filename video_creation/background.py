@@ -1,4 +1,5 @@
 import json
+import os
 import random
 import re
 from pathlib import Path
@@ -129,21 +130,73 @@ def chop_background(background_config: Dict[str, Tuple], video_length: int, redd
         video_length (int): Length of the clip where the background footage is to be taken out of
     """
     thread_id = re.sub(r"[^\w\s-]", "", reddit_object["thread_id"])
+    Path(f"assets/temp/{thread_id}").mkdir(parents=True, exist_ok=True)
 
-    if settings.config["settings"]["background"][f"background_audio_volume"] == 0:
-        print_step("Volume was set to 0. Skipping background audio creation . . .")
-    else:
+    audio_config = background_config.get("audio")
+    if audio_config and settings.config["settings"]["background"].get("background_audio_volume", 0) > 0:
         print_step("Finding a spot in the backgrounds audio to chop...✂️")
-        audio_choice = f"{background_config['audio'][2]}-{background_config['audio'][1]}"
-        background_audio = AudioFileClip(f"assets/backgrounds/audio/{audio_choice}")
-        start_time_audio, end_time_audio = get_start_and_end_times(
-            video_length, background_audio.duration
+        try:
+            audio_choice = f"{audio_config[2]}-{audio_config[1]}"
+            background_audio = AudioFileClip(f"assets/backgrounds/audio/{audio_choice}")
+            start_time_audio, end_time_audio = get_start_and_end_times(
+                video_length, background_audio.duration
+            )
+            background_audio = background_audio.subclipped(start_time_audio, end_time_audio)
+            background_audio.write_audiofile(f"assets/temp/{thread_id}/background.mp3")
+        except Exception as e:
+            print_substep(f"Background audio skipped: {e}")
+    else:
+        print_step("Volume was set to 0 or no audio config. Skipping background audio creation.")
+
+    post_image = reddit_object.get("post_image")
+    if post_image and Path(post_image).exists():
+        print_step("Using post image as background (with Ken Burns zoom)...")
+        import ffmpeg
+        output_path = f"assets/temp/{thread_id}/background.mp4"
+        try:
+            W = settings.config["settings"]["resolution_w"]
+            H = settings.config["settings"]["resolution_h"]
+            (
+                ffmpeg
+                .input(post_image, loop=1, framerate=30, t=video_length)
+                .filter("zoompan", z="min(zoom+0.0015,1.1):d=" + str(video_length * 30) + ":fps=30")
+                .filter("scale", W, H, force_original_aspect_ratio="increase")
+                .filter("crop", W, H)
+                .output(output_path, vcodec="libx264", pix_fmt="yuv420p")
+                .overwrite_output()
+                .run(quiet=True)
+            )
+            print_substep("Post image background created successfully!", style="bold green")
+            return "post_image"
+        except Exception as e:
+            print_substep(f"Image background failed ({e}), falling back to solid color.", style="yellow")
+            (
+                ffmpeg
+                .input("color=c=black:s=" + str(settings.config["settings"]["resolution_w"]) + "x" + str(settings.config["settings"]["resolution_h"]) + ":d=" + str(video_length), f="lavfi")
+                .output(output_path, vcodec="libx264", pix_fmt="yuv420p")
+                .overwrite_output()
+                .run(quiet=True)
+            )
+            return "fallback"
+
+    video_config = background_config.get("video")
+    if video_config is None:
+        print_step("No background video configured. Using solid color.")
+        import ffmpeg
+        W = settings.config["settings"]["resolution_w"]
+        H = settings.config["settings"]["resolution_h"]
+        output_path = f"assets/temp/{thread_id}/background.mp4"
+        (
+            ffmpeg
+            .input(f"color=c=black:s={W}x{H}:d={video_length}", f="lavfi")
+            .output(output_path, vcodec="libx264", pix_fmt="yuv420p")
+            .overwrite_output()
+            .run(quiet=True)
         )
-        background_audio = background_audio.subclipped(start_time_audio, end_time_audio)
-        background_audio.write_audiofile(f"assets/temp/{thread_id}/background.mp3")
+        return "fallback"
 
     print_step("Finding a spot in the backgrounds video to chop...✂️")
-    video_choice = f"{background_config['video'][2]}-{background_config['video'][1]}"
+    video_choice = f"{video_config[2]}-{video_config[1]}"
     background_video = VideoFileClip(f"assets/backgrounds/video/{video_choice}")
     start_time_video, end_time_video = get_start_and_end_times(
         video_length, background_video.duration
@@ -163,7 +216,7 @@ def chop_background(background_config: Dict[str, Tuple], video_length: int, redd
             outputfile=f"assets/temp/{thread_id}/background.mp4",
         )
     print_substep("Background video chopped successfully!", style="bold green")
-    return background_config["video"][2]
+    return video_config[2]
 
 
 # Create a tuple for downloads background (background_audio_options, background_video_options)
