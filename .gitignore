@@ -246,6 +246,7 @@ reddit-bot-*-*.json
 # User-specific configs
 config.toml
 channels/channel_*/
+channels/channel_hn/
 
 # Credentials
 credentials/*.json

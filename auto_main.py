@@ -4,9 +4,6 @@ import sys
 import time
 from pathlib import Path
 
-import praw
-from praw.models import MoreComments
-
 from utils import settings
 from utils.ai_methods import sort_by_similarity
 from utils.cleanup import cleanup
@@ -32,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 
 def _get_undone_submission_auto(
-    reddit: praw.Reddit,
+    reddit,
     subreddit_name: str,
     done_videos: list,
     config: dict,
@@ -79,6 +76,8 @@ def _get_undone_submission_auto(
 
 
 def _build_reddit_object(submission, config: dict):
+    from praw.models import MoreComments
+
     content = {}
     content["thread_url"] = f"https://new.reddit.com/{submission.permalink}"
     content["thread_title"] = submission.title
@@ -162,6 +161,7 @@ def run_channel(channel_id: str) -> str | None:
         is_storymode = config.get("settings", {}).get("storymode", False)
         use_post_images = False
     else:
+        import praw
         from reddit.subreddit import get_subreddit_threads
         config.setdefault("reddit", {}).setdefault("thread", {}).setdefault("subreddit", "AskReddit")
         subreddit_name = config["reddit"]["thread"]["subreddit"]
